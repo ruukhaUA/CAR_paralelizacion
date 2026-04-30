@@ -10,6 +10,7 @@
 #include "utils/dct.h"
 #include <string>
 #include <chrono>
+#include <omp.h>
 
 Image<float> get_srm_3x3() {
     Image<float> kernel(3, 3, 1);
@@ -64,6 +65,7 @@ Image<unsigned char> compute_dct(const Image<unsigned char> &image, int block_si
     Image<float> grayscale = image.convert<float>().to_grayscale();
     std::vector<Block<float>> blocks = grayscale.get_blocks(block_size);
 
+    // #pragma omp parallel for
     for(int i=0;i<blocks.size();i++){
         float **dctBlock = dct::create_matrix(block_size, block_size);
         dct::direct(dctBlock, blocks[i], 0);
@@ -100,14 +102,39 @@ int main(int argc, char **argv) {
         std::cerr<<"Image filename missing from arguments. Usage ./dct <filename>"<<std::endl;
         exit(1);
     }
+
+    auto begin = std::chrono::steady_clock::now();
+    
     int block_size=8;
     Image<unsigned char> image = load_from_file(argv[1]);
-    Image<unsigned char> srm3x3 = compute_srm(image, 3);
-    save_to_file("srm_kernel_3x3.png", srm3x3);
-    save_to_file("srm_kernel_5x5.png", compute_srm(image, 5));
-    save_to_file("ela.png", compute_ela(image, 90));
-    save_to_file("dct_invert.png", compute_dct(image, block_size, true));
-    save_to_file("dct_direct.png", compute_dct(image, block_size, false));
+    Image<unsigned char> srm3, srm5, ela, dcti, dctd;
+    
+    // #pragma omp parallel sections
+    {
+        // #pragma omp section
+        srm3 = compute_srm(image, 3);
+
+        // #pragma omp section
+        srm5 = compute_srm(image, 5);
+
+        // #pragma omp section
+        ela = compute_ela(image, 90);
+        
+        // #pragma omp section
+        dcti = compute_dct(image, block_size, true);
+        
+        // #pragma omp section
+        dctd = compute_dct(image, block_size, false);
+    }
+
+    save_to_file("srm_kernel_3x3.png", srm3);
+    save_to_file("srm_kernel_5x5.png", srm5);
+    save_to_file("ela.png", ela);
+    save_to_file("dct_invert.png", dcti);
+    save_to_file("dct_direct.png", dctd);
+    
+    auto end = std::chrono::steady_clock::now();
+    std::cout<<"Full execution time: "<<std::chrono::duration_cast<std::chrono::milliseconds>(end - begin).count()<<"ms"<<std::endl;
 
     return 0;
 }

@@ -1,0 +1,18 @@
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/ruukha/stuff/Universidad/car_temp/Task1/build
+[ 60%] Built target utils
+[ 80%] Building CXX object src/CMakeFiles/detect.dir/main.cc.o
+[100%] Linking CXX executable ../detect
+[100%] Built target detect
+Computing SRM Computing SRM 53xComputing ELA...x35......ComputingComputing direct inverse
+ DCT 
+8x8...
+
+ DCT 8x8...
+ELA elapsed time: 78ms
+SRM elapsed time: 121ms
+SRM elapsed time: 221ms
+DCT elapsed time: 910ms
+DCT elapsed time: 1437ms
+Full execution time: 1533ms

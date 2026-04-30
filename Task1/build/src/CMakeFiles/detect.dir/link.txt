@@ -1,0 +1,1 @@
+/usr/bin/c++  -fopenmp -Wl,--dependency-file=CMakeFiles/detect.dir/link.d CMakeFiles/detect.dir/main.cc.o -o ../detect  /usr/lib64/libpng.so /usr/lib64/libjpeg.so utils/libutils.a /usr/lib64/libpng.so /usr/lib64/libz.so /usr/lib64/libjpeg.so
