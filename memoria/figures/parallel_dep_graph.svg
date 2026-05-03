@@ -1,0 +1,96 @@
+<svg width="1100" height="720" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="9" refY="3"
+            orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L0,6 L9,3 z" fill="#222"/>
+    </marker>
+
+    <style>
+      .box { fill:#f7f7f7; stroke:#222; stroke-width:2; rx:10; }
+      .parallel { fill:#eaf3ff; stroke:#1d4ed8; stroke-width:2; rx:10; }
+      .seq { fill:#fff7e6; stroke:#b45309; stroke-width:2; rx:10; }
+      .text { font-family:Arial, sans-serif; font-size:15px; text-anchor:middle; dominant-baseline:middle; }
+      .small { font-size:13px; }
+      .arrow { stroke:#222; stroke-width:2; fill:none; marker-end:url(#arrow); }
+      .dashed { stroke-dasharray:6 5; }
+    </style>
+  </defs>
+
+  <!-- Main flow -->
+  <rect class="box" x="450" y="25" width="200" height="45"/>
+  <text class="text" x="550" y="48">Load image</text>
+
+  <rect class="box" x="430" y="105" width="240" height="45"/>
+  <text class="text" x="550" y="128">Convert to grayscale</text>
+
+  <path class="arrow" d="M550 70 L550 105"/>
+
+  <!-- SRM 3x3 -->
+  <rect class="parallel" x="40" y="220" width="180" height="150"/>
+  <text class="text" x="130" y="245">SRM 3x3</text>
+  <rect class="box" x="65" y="275" width="130" height="35"/>
+  <text class="text small" x="130" y="293">Convolution</text>
+  <rect class="box" x="65" y="320" width="130" height="35"/>
+  <text class="text small" x="130" y="338">abs + normalize</text>
+  <text class="text small" x="130" y="385">OpenMP over rows</text>
+
+  <!-- SRM 5x5 -->
+  <rect class="parallel" x="250" y="220" width="180" height="150"/>
+  <text class="text" x="340" y="245">SRM 5x5</text>
+  <rect class="box" x="275" y="275" width="130" height="35"/>
+  <text class="text small" x="340" y="293">Convolution</text>
+  <rect class="box" x="275" y="320" width="130" height="35"/>
+  <text class="text small" x="340" y="338">abs + normalize</text>
+  <text class="text small" x="340" y="385">OpenMP over rows</text>
+
+  <!-- ELA -->
+  <rect class="seq" x="460" y="220" width="180" height="150"/>
+  <text class="text" x="550" y="245">ELA</text>
+  <rect class="box" x="485" y="275" width="130" height="35"/>
+  <text class="text small" x="550" y="293">Save temp JPG</text>
+  <rect class="box" x="485" y="320" width="130" height="35"/>
+  <text class="text small" x="550" y="338">Reload + diff</text>
+  <text class="text small" x="550" y="385">Mostly sequential I/O</text>
+
+  <!-- DCT inverse -->
+  <rect class="parallel" x="670" y="220" width="180" height="150"/>
+  <text class="text" x="760" y="245">DCT inverse</text>
+  <rect class="box" x="695" y="275" width="130" height="35"/>
+  <text class="text small" x="760" y="293">Split blocks</text>
+  <rect class="box" x="695" y="320" width="130" height="35"/>
+  <text class="text small" x="760" y="338">DCT + inverse</text>
+  <text class="text small" x="760" y="385">OpenMP over blocks</text>
+
+  <!-- DCT direct -->
+  <rect class="parallel" x="880" y="220" width="180" height="150"/>
+  <text class="text" x="970" y="245">DCT direct</text>
+  <rect class="box" x="905" y="275" width="130" height="35"/>
+  <text class="text small" x="970" y="293">Split blocks</text>
+  <rect class="box" x="905" y="320" width="130" height="35"/>
+  <text class="text small" x="970" y="338">DCT assign</text>
+  <text class="text small" x="970" y="385">OpenMP over blocks</text>
+
+  <!-- arrows to tasks -->
+  <path class="arrow" d="M550 150 C550 190,130 180,130 220"/>
+  <path class="arrow" d="M550 150 C550 190,340 180,340 220"/>
+  <path class="arrow" d="M550 150 L550 220"/>
+  <path class="arrow" d="M550 150 C550 190,760 180,760 220"/>
+  <path class="arrow" d="M550 150 C550 190,970 180,970 220"/>
+
+  <!-- Join -->
+  <rect class="box" x="430" y="500" width="240" height="45"/>
+  <text class="text" x="550" y="523">Save output images</text>
+
+  <path class="arrow" d="M130 370 C130 450,550 450,550 500"/>
+  <path class="arrow" d="M340 370 C340 450,550 450,550 500"/>
+  <path class="arrow" d="M550 370 L550 500"/>
+  <path class="arrow" d="M760 370 C760 450,550 450,550 500"/>
+  <path class="arrow" d="M970 370 C970 450,550 450,550 500"/>
+
+  <!-- Legend -->
+  <rect class="parallel" x="320" y="620" width="150" height="35"/>
+  <text class="text small" x="395" y="638">Parallel region</text>
+
+  <rect class="seq" x="500" y="620" width="150" height="35"/>
+  <text class="text small" x="575" y="638">Sequential/I/O-heavy</text>
+</svg>

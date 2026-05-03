@@ -9,7 +9,7 @@ void dct::direct(float **dct, const Block<float> &matrix, int channel)
 
     float ci, cj, dct1;
 
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for (int i = 0; i < m; i++) {
         for (int j = 0; j < n; j++) {
             if (i == 0)
@@ -39,7 +39,7 @@ void dct::inverse(Block<float> &idctMatrix, float **dctMatrix, int channel, floa
     float Cu, Cv;
     int size = idctMatrix.size;
                 
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for (int i = 0; i < size; ++i) {
         for (int j = 0; j < size; ++j) { 
             float sum = 0.0;
@@ -66,14 +66,14 @@ void dct::inverse(Block<float> &idctMatrix, float **dctMatrix, int channel, floa
  
 void dct::normalize(float **DCTMatrix, int size){
     float max_v=-99999999.0, min_v=999999999.0;
-    #pragma omp parallel for reduction(max:max_v) reduction(min:min_v)
+    // #pragma omp parallel for reduction(max:max_v) reduction(min:min_v)
     for (int i=0;i<size;i++){
         for (int j=0;j<size;j++){
             if (DCTMatrix[i][j] < min_v) min_v=DCTMatrix[i][j];
             if (DCTMatrix[i][j] > max_v) max_v=DCTMatrix[i][j];
         }
     }
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for (int i=0;i<size;i++){
         for (int j=0;j<size;j++){
             DCTMatrix[i][j] = 255.0 * (DCTMatrix[i][j] -min_v)/ (max_v - min_v);
@@ -82,7 +82,7 @@ void dct::normalize(float **DCTMatrix, int size){
 }
 
 void dct::assign(float **DCTMatrix, Block<float> &block, int channel){
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for (int i=0;i<block.size;i++){
         for (int j=0;j<block.size;j++){
             block.set_pixel(i, j, channel, (float)DCTMatrix[i][j]);

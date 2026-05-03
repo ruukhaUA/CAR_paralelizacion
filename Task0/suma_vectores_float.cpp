@@ -11,9 +11,9 @@ int main(int argc, char *argv[]) {
         a[i] = b[i] = i * 1.0;
     chunk = CHUNKSIZE;
 
-    #pragma omp parallel shared(a,b,c,chunk) private(i)
+    // #pragma omp parallel shared(a,b,c,chunk) private(i)
     {
-        #pragma omp for schedule(static, chunk) nowait
+        // #pragma omp for schedule(static, chunk) nowait
         for (i = 0; i < N; i++)
             c[i] = a[i] + b[i];
     }

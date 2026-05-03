@@ -1,0 +1,276 @@
+\documentclass[runningheads]{llncs}
+\usepackage[T1]{fontenc}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{float}
+\usepackage{svg}
+\usepackage{subfigure}
+\usepackage{url}
+
+\begin{document}
+
+\title{Práctica 4: Paralelismo a nivel de hilos: Paralelización mediante
+OpenMP y programación asíncrona del análisis forense de
+manipulación de imágenes digitales}
+\author{Guillermo Espinosa Ruiz \and Andrés Segurado Climent}
+\institute{Universidad de Alicante}
+\titlerunning{ }
+\authorrunning{ }
+\maketitle
+
+\section{Introducción}
+La paralelización es una técnica que permite dividir un trabajo en partes, y ejecutar varias de estas a la vez a través del uso de hilos del CPU. Para usar esta funcionalidad en C++ se hace uso de la librería \textit{Open Multi-Processing} (OpenMP o OMP). En esta práctica se estudia su utilidad y algunos casos de uso, comparando buenas y malas implementaciones. Todo el código usado se encuentra disponible en el repositorio de github \url{https://github.com/ruukhaUA/CAR_paralelizacion}.
+
+\section{Tarea 0}
+
+\subsection{Tarea 0.1 Entrenamiento previo OpenMP}
+
+Código:
+
+\begin{verbatim}
+#include <omp.h>
+#define N 1000
+#define CHUNKSIZE 100
+
+main(int argc, char *argv[]) {
+    int i, chunk;
+    float a[N], b[N], c[N];
+
+    /* Inicializamos los vectores */
+    for (i=0; i < N; i++)
+        a[i] = b[i] = i * 1.0;
+    
+    chunk = CHUNKSIZE;
+
+    #pragma omp parallel shared(a,b,c,chunk) private(i)
+    {
+        #pragma omp for schedule(dynamic,chunk) nowait
+        for (i=0; i < N; i++)
+            c[i] = a[i] + b[i];
+    }   /* end of parallel region */
+}
+\end{verbatim}
+
+\subsubsection{Tarea 0.1.1 ¿Para qué sirve la variable \texttt{chunk}?} \
+
+En OpenMP, la variable \texttt{chunk} es usada junto a \texttt{schedule(dynamic, chunk)} para determinar el tamaño del bloque de iteraciones que se le asigna a cada hilo.
+
+Por ejemplo en el código dado, se inicia con el valor 100, lo que significa que el bucle se dividirá en bloques de 100 iteraciones y cada hilo tomará un bloque de 100, lo procesa y pasará al siguiente bloque.
+
+\subsubsection{Tarea 0.1.2 Explica completamente el pragma: \texttt{\#pragma omp parallel shared(a,b,c,chunk) private(i)}} \
+
+\texttt{\#pragma omp parallel}: Esta directiva define el inicio de la región paralela. OpenMP usa el modelo de ejecución Fork-Join: un hilo denominado como máster encuentra esta directiva, crea un equipo de hilos paralelos para ejecutar el bloque de código y al terminar crea una barrera para sincronizar todos los hilos.
+
+\textbf{¿Por qué y para qué se usa \texttt{shared(a,b,c,chunk)} en este programa?}
+Se usa para declarar que las variables listadas usarán una memoria compartida, es decir, todos los hilos leerán y escribirán sobre las mismas instancias de estas variables. En este código se utiliza porque los arrays \texttt{a}, \texttt{b} y \texttt{c} contienen todos los datos a procesar y el resultado, realizar copias de estos vectores gigantes tendría un gran coste. Resumiendo, todos los hilos deben de poder ver el vector \texttt{a} y \texttt{b}, además de poder escribir en su respectiva sección del \texttt{c}.
+
+\textbf{¿Por qué la variable \texttt{i} está etiquetada como \texttt{private} en el \texttt{pragma}?}
+Es primordial que cada hilo tenga una copia local e independiente del contador. Si fuera compartida, los hilos sufrirían de condición de carrera y pisarían el valor de i constantemente entre ellos, provocando que los accesos a memoria sean incorrectos y arruinen el cálculo.
+
+\subsubsection{Tarea 0.1.3 ¿Para qué sirve \texttt{schedule}? ¿Qué otras posibilidades hay?} \
+
+\texttt{Schedule} le dice a OpenMP como repartir las iteraciones del bucle \texttt{for} entre los hilos de cada agrupación, en este caso \texttt{dynamic} funciona con un \textit{first-come, first-served}. Las alternativas a este pueden ser:
+
+- \texttt{static}: Las iteraciones se dividen en bloques y se asignan todas de forma fija a los hilos en orden antes de que empiece el bucle usando \textit{round-robin} con los rangos. El tamaño del \textit{chunk} es elegido por el usuario, en caso de que no se especifique se asigna a cada hilo un rango aproximadamente igual. Es útil si sabemos que todas las iteraciones tienen el mismo coste computacional ya que la carga que suma es nula.
+- \texttt{guided}: Es como \texttt{dynamic} pero el tamaño del rango va decreciendo exponencialmente (proporcional a las iteraciones restantes y número de hilos).
+- \texttt{runtime}: Permite no escribir el plan en el código e indicarlo en tiempo de ejecución configurando las variables del entorno del sistema \texttt{OMP\_SCHEDULE}.
+
+
+\subsubsection{Tarea 0.1.4 ¿Qué tiempos y otras medidas de rendimiento podemos medir en secciones de código paralelizadas con OpenMP?} \
+
+Tiempos: Para medir de una forma fiable el tiempo en OpenMP se utiliza el \textit{wall time} mediante la función \texttt{omp\_get\_wtime()}. Usar la función estándar de \texttt{clock()} sumaría el tiempo de CPU de todos los hilos, dando un resultado irreal y mucho mayor al tiempo que realmente tarda el programa.
+
+Otras medidas: Como el objetivo del paralelismo es aprovechar al máximo nuestro equipo maximizando el rendimiento y minimizando el tiempo de ejecución. Podemos medir la ganancia de velocidad, conocida como \textit{Speed-up} y evaluar si el coste provocado por la paralelización justifica el uso de esta.
+
+
+\subsection{Tarea 0.2 Entrenamiento previo \texttt{std::async}}
+
+Código:
+
+\begin{verbatim}
+#include <iostream>
+#include <future>
+#include <chrono>
+
+int task(int id, int millis) {
+    std::this_thread::sleep_for(std::chrono::milliseconds(millis));
+    std::cout<<"Task "<<id<<" completed"<<std::endl;
+    return id;
+}
+
+int main() {
+    auto start = std::chrono::high_resolution_clock::now();
+    
+    std::future<int> task1 = 
+        std::async(std::launch::async, task, 1, 2000);
+    std::future<int> task2 = 
+        std::async(std::launch::async, task, 2, 3000);
+    
+    task1.wait();
+    int taskId = task2.get();
+    
+    auto end = std::chrono::high_resolution_clock::now();
+    auto elapsed = std::chrono::duration_cast
+                   <std::chrono::milliseconds>(end-start);
+    
+    std::cout<<"Completed in: "<<elapsed.count()<<"ms"<<std::endl;
+}
+\end{verbatim}
+
+\subsubsection{Tarea 0.2.1 ¿Para qué sirve el parámetro \texttt{std::launch::async}?} \
+
+Fuerza a que el sistema operativo inicie un hilo nuevo dedicado a la respectiva tarea en segundo plano.
+
+\subsubsection{Tarea 0.2.2 Calcula el tiempo que tarda el programa con \texttt{std::launch::async} y \texttt{std::launch::deferred}. ¿A qué se debe la diferencia de tiempos?} \
+
+Con \texttt{async} los tiempos se solapan entre ellos, haciendo que el programa tarde lo que tarde la tarea más larga, en este caso 3000ms. Con \texttt{deferred} la ejecución es secuencial ocurriendo todo en único hilo, sumando 5000ms.
+
+\subsubsection{Tarea 0.2.3 ¿Qué diferencia hay entre los métodos \texttt{wait} y \texttt{get} de \texttt{std::future}?} \
+
+\texttt{std::async} devuelve un objeto de tipo \texttt{std::future}, este sirve para al finalizar la ejecución guardar el resultado de la función. Para utilizar este en el hilo principal, usamos estos métodos:
+
+- \texttt{wait()}: Bloquea el hilo actual hasta que el estado compartido de \texttt{future} esté listo, es decir, cuando la tarea finalice. Se suele utilizar cuando nos interesan los efectos “secundarios” de una tarea (como escribir en un archivo) pero aun no es el valor que necesitamos recoger.
+- \texttt{get()}: Hace prácticamente lo mismo que el \texttt{wait()}, pero adicionalmente toma el valor resultante de la función (una vez es llamado el \texttt{get()} el objeto \texttt{std::future} ya no sirve).
+
+\subsubsection{Tarea 0.2.4 ¿Qué ventajas ofrece \texttt{std::async} frente a \texttt{std::thread}?} \
+
+El uso de \texttt{std::thread} requiere una sincronización más manual, usando por ejemplo \texttt{.join()} o \texttt{.detach()}, \texttt{async} abstrae toda esta complejidad y da una serie de beneficios:
+
+- Control del valor de retorno mediante el \texttt{std::future}.
+- Seguridad ante excepciones: En los \texttt{std::thread}, si la función falla y lanza una excepción, el programa colapsa. En el \texttt{std::async}, esta es atrapada y guardada en estado \texttt{shared}, tras eso se vuelve a lanzar el hilo principal exactamente desde el momento en el que llamas \texttt{future::get()}.
+- Gestión ciclo de vida: El destructor de \texttt{std::future} se encarga de sincronizarse con el final del hilo, sin tener que usar llamadas cómo \texttt{join()}.
+
+
+\subsection{Tarea 0.3 Entrenamiento previo \texttt{std::vector}}
+
+Código:
+
+\begin{verbatim}
+#include <vector>
+#include <iostream>
+#include <chrono>
+
+int main() {
+    // default initialization and add elements with push_back
+    auto start = std::chrono::high_resolution_clock::now();
+    
+    std::vector<float> v1;
+    for (int i = 0; i < 10000; i++)
+        v1.push_back(i);
+        
+    auto end = std::chrono::high_resolution_clock::now();
+    auto elapsed = std::chrono::duration_cast
+                   <std::chrono::milliseconds>(end-start);
+    std::cout<<"Default initialization: "
+             <<elapsed.count()<<"ms"<<std::endl;
+    
+    // initialized with required size and add elements 
+    // with direct access
+    start = std::chrono::high_resolution_clock::now();
+    
+    std::vector<float> v2(10000);
+    for (int i = 0; i < 10000; i++)
+        v2[i] = i;
+        
+    end = std::chrono::high_resolution_clock::now();
+    elapsed = std::chrono::duration_cast
+              <std::chrono::milliseconds>(end-start);
+    std::cout<<"Initialization with size: "
+             <<elapsed.count()<<"ms"<<std::endl;
+}
+\end{verbatim}
+
+\subsubsection{Tarea 0.3.1 ¿Cuál de las dos formas de inicializar el vector y rellenarlo es más eficiente? ¿Por qué?} \
+
+Reservar el tamaño del vector (como por ejemplo \texttt{std::vector<float> v2 (10000)}) es mucho más eficiente. Si empiezas con un vector vacío, al usar \texttt{push\_back()} el programa pierde mucho tiempo pidiendo más memoria y copiando los datos cada vez que se quede sin espacio.
+
+\subsubsection{Tarea 0.3.2 ¿Podría ocurrir algún problema al paralelizar los dos bucles \texttt{for}? ¿Por qué?} \ 
+
+Paralelizar el bucle con \texttt{push\_back()} genera un fallo de segmentación que provoca una grave condición de carrera, lo que provocará que múltiples hilos intenten modificar el tamaño de la estructura de la memoria al mismo tiempo.
+
+Paralelizar el bucle con acceso directo (el de \texttt{v2[i] = i}) es completamente seguro, porque el espacio ya está reservado y cada hilo escribe en su celda de memoria independiente asignada.
+
+\section{Tarea 1: Paralelización del análisis forense de manipulación
+de imágenes digitales}
+\subsection{Tarea 1.1: Analiza el código e identifica los distintos procesos}
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=\linewidth]{figures/parallel_dep_graph.pdf}
+    \caption{Grafo de dependencias}
+    \label{fig:dep_graph}
+\end{figure}
+
+En el grafo de dependencias mostrado en la figura~\ref{fig:dep_graph}, se muestran las 5 partes principales del programa suministrado, y las operaciones principales que las componen. En azul, se muestran las regiones paralelizables, mientras que en amarillo las que no. Las blancas tampoco son paralelizables, ya que se deben ejecutar de manera secuencial para el funcionamiento del código.
+
+\subsection{Tarea 1.2: Analiza el código de cada proceso y el tiempo}
+\begin{table}[]
+    \centering
+    \begin{tabular}{c|c}
+       \textbf{Proceso}  &  \textbf{ms} \\
+       \hline
+       SRM 3x3 & 57 \\
+       SRM 5x5 & 189 \\
+       ELA & 58 \\
+       DCT inverso & 1161 \\
+       DCT directo & 723 \\
+       \hline
+       Total & 2320
+    \end{tabular}
+    \caption{Duración de cada tarea sin paralelización}
+    \label{tab:baseline_time}
+\end{table}
+
+En la tabla~\ref{tab:baseline_time} se muestra el tiempo que tarda cada una de las tareas en secuencial. Es lo que se usará para comparar el resto de ejecuciones con diferentes grados de paralelización.
+
+\subsection{Tarea 1.3: Paralelización}
+\subsubsection{¿Se obtiene un mejor rendimiento paralelizando todos las partes posibles?}
+Depende; no todas las partes son paralelizables, pero si se paraleliza correctamente aquellas que sí lo son, el rendimiento aumenta notablemente. Esto se puede ver en la figura~\ref{fig:tiempos}, en la que se muestra cómo diferentes estrategias de paralelización reducen el tiempo del programa.
+
+\begin{figure}
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/grafica_tiempos.eps}
+    \caption{Tiempo total del programa con diferentes estrategias de paralelización}
+    \label{fig:tiempos}
+\end{figure}
+
+
+\subsubsection{¿Se degrada el rendimiento al paralelizar ciertas partes? Si es así, ¿a qué creéis que se debe esa degradación?}
+Al paralelizar los bucles en el nivel más bajo (en los bucles anidados, sería paralelizar el más profundo), se produce un decrecimiento importante del rendimiento. Esto se debe a que el coste de crear y juntar los hilos es mayor al tiempo ahorrado por estos mismos hilos. Para mostrar esto, hicimos una ejecución paralelizando todos los bucles al nivel más bajo, y el resultado es extremadamente peor. El tiempo de las tareas en esta ejecución se muestra en la tabla~\ref{tab:slowdown}, comparándolos con el tiempo de las tareas en la ejecución secuencial en la figura~\ref{fig:slowdown}.
+
+\begin{figure}
+    \centering
+    \begin{subfigure}{0.30\textwidth}
+        \centering
+        \begin{tabular}{c | c}
+           \textbf{Proceso}  &  \textbf{ms} \\
+           \hline
+           SRM 3x3 & 279387 \\
+           SRM 5x5 & 310425 \\
+           ELA & 280489 \\
+           DCT inverso & 63993 \\
+           DCT directo & 47927 \\
+           \hline
+           Total & 982315
+        \end{tabular}
+        \caption{Tiempo de los procesos con mala paralelización.}
+        \label{tab:slowdown}
+    \end{subfigure}
+    \hfill
+    \begin{subfigure}[t]{0.65\textwidth}
+        \centering
+        \includegraphics[width=\linewidth]{figures/grafica_comparativa.eps}
+        \caption{Tiempos de ejecución de la versión degradada frente a la versión secuencial (en escala logarítmica).}
+        \label{fig:slowdown}
+    \end{subfigure}
+\end{figure}
+
+\subsubsection{¿Cuál es la mejor estrategia de paralelización?}
+Para este programa, la mejor estrategia ha sido usar \texttt{async} para las funciones de cada una de las tareas, y paralelizar los bucles al nivel más alto posible (es decir, si hay varios bucles anidados, paralelizar el más externo), obteniendo una ganancia de velocidad de 14.16x.
+\begin{figure}[H]
+    \centering
+    \includegraphics[width=0.8\linewidth]{figures/grafica_speedup.eps}
+    \caption{Ganancia de velocidad para las estrategias propuestas}
+    \label{fig:speedup}
+\end{figure}
+
+\end{document}

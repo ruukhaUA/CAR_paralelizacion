@@ -66,7 +66,7 @@ Image<unsigned char> compute_dct(const Image<unsigned char> &image, int block_si
     Image<float> grayscale = image.convert<float>().to_grayscale();
     std::vector<Block<float>> blocks = grayscale.get_blocks(block_size);
 
-    #pragma omp parallel for
+    // #pragma omp parallel for
     for(int i=0;i<blocks.size();i++){
         float **dctBlock = dct::create_matrix(block_size, block_size);
         dct::direct(dctBlock, blocks[i], 0);
@@ -110,37 +110,37 @@ int main(int argc, char **argv) {
     Image<unsigned char> image = load_from_file(argv[1]);
     Image<unsigned char> srm3, srm5, ela, dcti, dctd;
     
-    // // parte de secciones omp
-    // // #pragma omp parallel sections
-    // {
-    //     // #pragma omp section
-    //     srm3 = compute_srm(image, 3);
+    // parte de secciones omp
+    // #pragma omp parallel sections
+    {
+        // #pragma omp section
+        srm3 = compute_srm(image, 3);
 
-    //     // #pragma omp section
-    //     srm5 = compute_srm(image, 5);
+        // #pragma omp section
+        srm5 = compute_srm(image, 5);
 
-    //     // #pragma omp section
-    //     ela = compute_ela(image, 90);
+        // #pragma omp section
+        ela = compute_ela(image, 90);
         
-    //     // #pragma omp section
-    //     dcti = compute_dct(image, block_size, true);
+        // #pragma omp section
+        dcti = compute_dct(image, block_size, true);
         
-    //     // #pragma omp section
-    //     dctd = compute_dct(image, block_size, false);
-    // }
+        // #pragma omp section
+        dctd = compute_dct(image, block_size, false);
+    }
 
-    // parte de async
-    auto f_srm3 = std::async(std::launch::async, compute_srm, std::cref(image), 3);
-    auto f_srm5 = std::async(std::launch::async, compute_srm, std::cref(image), 5);
-    auto f_ela  = std::async(std::launch::async, compute_ela, std::cref(image), 90);
-    auto f_dcti = std::async(std::launch::async, compute_dct, std::cref(image), block_size, true);
-    auto f_dctd = std::async(std::launch::async, compute_dct, std::cref(image), block_size, false);
+    // // parte de async
+    // auto f_srm3 = std::async(std::launch::async, compute_srm, std::cref(image), 3);
+    // auto f_srm5 = std::async(std::launch::async, compute_srm, std::cref(image), 5);
+    // auto f_ela  = std::async(std::launch::async, compute_ela, std::cref(image), 90);
+    // auto f_dcti = std::async(std::launch::async, compute_dct, std::cref(image), block_size, true);
+    // auto f_dctd = std::async(std::launch::async, compute_dct, std::cref(image), block_size, false);
 
-    srm3 = f_srm3.get();
-    srm5 = f_srm5.get();
-    ela  = f_ela.get();
-    dcti = f_dcti.get();
-    dctd = f_dctd.get();
+    // srm3 = f_srm3.get();
+    // srm5 = f_srm5.get();
+    // ela  = f_ela.get();
+    // dcti = f_dcti.get();
+    // dctd = f_dctd.get();
 
     save_to_file("srm_kernel_3x3.png", srm3);
     save_to_file("srm_kernel_5x5.png", srm5);
