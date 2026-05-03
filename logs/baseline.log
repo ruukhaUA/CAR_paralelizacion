@@ -1,0 +1,16 @@
+-- Configuring done (0.0s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/ruukha/stuff/Universidad/car_temp/CAR_paralelizacion/Task1/build
+[ 60%] Built target utils
+[100%] Built target detect
+Computing SRM 3x3...
+SRM elapsed time: 97ms
+Computing SRM 5x5...
+SRM elapsed time: 189ms
+Computing ELA...
+ELA elapsed time: 58ms
+Computing inverse DCT 8x8...
+DCT elapsed time: 1161ms
+Computing direct DCT 8x8...
+DCT elapsed time: 723ms
+Full execution time: 2320ms

@@ -105,6 +105,7 @@ template <class T> void Image<T>::set(int row, int col, int channel, T value) {
 template <class T> Image<T> Image<T>::operator*(const Image<T>& other) const {
     assert(width == other.width && height == other.height && channels == other.channels);
     Image<T> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -118,6 +119,7 @@ template <class T> Image<T> Image<T>::operator*(const Image<T>& other) const {
 }
 template <class T> Image<T> Image<T>::operator*(float scalar) const {
     Image<T> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -132,6 +134,7 @@ template <class T> Image<T> Image<T>::operator*(float scalar) const {
 template <class T> Image<T> Image<T>::operator+(const Image<T>& other) const {
     assert(width == other.width && height == other.height && channels == other.channels);
     Image<T> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -145,6 +148,7 @@ template <class T> Image<T> Image<T>::operator+(const Image<T>& other) const {
 }
 template <class T> Image<T> Image<T>::operator+(float scalar) const {
     Image<T> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -158,6 +162,7 @@ template <class T> Image<T> Image<T>::operator+(float scalar) const {
 }
 template <class T> Image<T> Image<T>::abs() const {
     Image<T> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -197,6 +202,7 @@ template <class T> Image<T> Image<T>::convolution(const Image<float> &kernel) co
 
 template <class T> template <typename S> Image<S> Image<T>::convert() const {
     Image<S> new_image(width, height, channels);
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
@@ -212,6 +218,7 @@ template <class T> template <typename S> Image<S> Image<T>::convert() const {
 template <class T> Image<T> Image<T>::to_grayscale() const {
     if (channels == 1) return convert<T>();
     Image<T> image(width, height, 1);
+    #pragma omp parallel for
     for(int j=0;j<height;j++){
         for(int i=0;i<width;i++){
             image.set(j, i, 0, (T)((0.299 * this->get(j, i, 0) + (0.587 * this->get(j, i, 1)) + (0.114 * this->get(j,i,2)))));
@@ -223,16 +230,22 @@ template <class T> Image<float> Image<T>::normalized() const {
     Image<float> new_image(width, height, channels);
     float max_value = -999999999;
     float min_value = 999999999;
+    #pragma omp parallel for reduction(max:max_value) reduction(min:min_value)
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
             for(int c=0;c<channels;c++){
-                if (this->get(j,i,c) > max_value) max_value = this->get(j,i,c);
-                if (this->get(j,i,c) < min_value) min_value = this->get(j,i,c);
+                if (this->get(j,i,c) > max_value) {
+                    max_value = this->get(j,i,c);
+                }
+                if (this->get(j,i,c) < min_value) {
+                    min_value = this->get(j,i,c);
+                }
             }
         }    
     }
-
+    
+    #pragma omp parallel for
     for(int j=0;j<height;j++)
     {
         for(int i=0;i<width;i++){
